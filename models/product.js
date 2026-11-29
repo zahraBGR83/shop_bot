@@ -3,23 +3,30 @@ import {db} from '../Database/db.js';
 
 
 
-export async function GetProducts (){
+export async function GetProducts (categories ='phone' , page = 1){
   const productColl = db.collection('products'); // ==> collection object
   try{
     //options 
     
-      const sort = {'stock' : 1};
-      const projection ={'_id':0};
+      const sort = {'name' : 1};
+      const projection ={'_id':0 , 'createTime':0};
+      const limit = 3;
+      const skip = (page - 1) *limit;
     
-    const resultAll =await productColl.find().sort(sort).project(projection)
-    for await(const result of resultAll){
-      console.log(result)
-    }
+    const resultAll =await productColl.find({categories:categories})
+    .sort(sort)
+    .project(projection)
+    .limit(limit)
+    .skip(skip)
+    .toArray()
+
+    return resultAll;
     
   
   }
   catch(error){
-    console.log(`error is : ${error.message}`)
+    console.log(`error is : ${error.message}`);
+    throw error;
   }
   
 }
