@@ -3,7 +3,7 @@
 import {API} from './API.js'
 import { GetProducts } from '../models/product.js';
 const customer_state = new Map();
-    
+const DEFAULT_PIC = '1398689475:-8093727463507222784:1:b7c446456bf8441ad42d2e27162583dd54fa1a774aab59759f7b5e497e4ebbe54854137fdaa18cc73c7b7805ace94705'
 export async function customerPannel(update){
 
     const msg = update.message;
@@ -101,14 +101,14 @@ async function custormer_callback (callback , chat_id){
         state.categories ='laptop'
         state.page = 1
         const laptop_products = await GetProducts(state.categories,state.page);
-        console.log(laptop_products)
+        await sendProducts (laptop_products , chat_id)
         break;
       }
     case 'extra' : 
       {
         state.categories ='extra'
         state.page = 1
-        const extra_products = await GetProducts(state.categories,state.page);
+        const extra_products = await GetProducts(state.categories,state.page); // send a array with objects with this field (name , price , categories , photo)
         console.log(extra_products)
         break;
       }
@@ -125,3 +125,33 @@ async function custormer_callback (callback , chat_id){
 }
 
 
+async function sendProducts (products , chat_id)
+{
+  const state =customer_state.get(chat_id)
+  for (const product of products){
+  await API('sendPhoto' ,
+    {
+      chat_id : chat_id,
+      photo : product.photo || DEFAULT_PIC,
+      caption : `نام محصول : ${product.name}\n
+      قیمت محصول : ${product.price}`,
+      reply_markup : {
+        inline_keyboard :[
+          [{text : 'ثبت سفارش' , callback_data : 'submit_order'}]
+        ]
+      }
+    }
+  )
+}
+await API('sendMessage', 
+  {
+    chat_id : chat_id,
+    text :`صفحه ${state.page}`,
+    reply_markup: {
+      inline_keyboard : [
+        [{text : 'قبلی' , callback_data : 'pere_page'},{text : 'بعدی' , callback_data : 'page_next'}]
+      ]
+    }
+  }
+)
+}

@@ -9,7 +9,7 @@ const address=`https://tapi.bale.ai/bot${TOKEN}`;
 let offset = 0;
 const admin = Number(process.env.ADMIN)
 async function main (){
-
+  
   await connectDB();
   while(true){
     try{
@@ -44,3 +44,9 @@ async function main (){
 }
 
 main()
+// const result =await API('sendPhoto' , {
+//     chat_id : admin,
+//     photo :"1398689475:-8093727463507222784:1:b7c446456bf8441ad42d2e27162583dd54fa1a774aab59759f7b5e497e4ebbe54854137fdaa18cc73c7b7805ace94705",
+//     caption : ' تصویر پیش فرض برای محصولات فاقد تصویر '
+//   })
+//   console.log(result)
