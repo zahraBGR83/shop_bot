@@ -12,7 +12,8 @@ export async function customerPannel(update){
     if(!customer_state.has(chat_id)){
       customer_state.set(chat_id,{
       categories :'',
-      page : 1
+      page : 1,
+      messageIds : []
     })
     }
     
@@ -92,8 +93,7 @@ async function custormer_callback (callback , chat_id){
         state.categories ='phone'
         state.page = 1
         const phone_products = await GetProducts(state.categories,state.page);
-        console.log(phone_products)
-        
+        await sendProducts (phone_products , chat_id)
         break;
       }
     case 'laptop' :
@@ -109,7 +109,7 @@ async function custormer_callback (callback , chat_id){
         state.categories ='extra'
         state.page = 1
         const extra_products = await GetProducts(state.categories,state.page); // send a array with objects with this field (name , price , categories , photo)
-        console.log(extra_products)
+        await sendProducts (extra_products , chat_id)
         break;
       }
     case 'headphone':
@@ -117,19 +117,39 @@ async function custormer_callback (callback , chat_id){
         state.categories ='headphone'
         state.page = 1
         const headphone_products = await GetProducts(state.categories,state.page);
-        console.log(headphone_products)
-        
+        await sendProducts (headphone_products , chat_id)
         break;
+      }
+    case 'next_page':
+      {
+        for (const message of state.messageIds)
+          {
+           await API ('deleteMessage' , {
+          chat_id : chat_id,
+          message_id : Number(message)
+          }) 
+          }
+          state.page = state.page + 1;
+          state.messageIds = []
+          const next_page_product =await GetProducts(state.categories , state.page)
+          await sendProducts(next_page_product,chat_id)
+          break;
+        
+      }
+    case 'previous_page' :
+      {
+        
       }
   }
 }
 
 
-async function sendProducts (products , chat_id)
+async function sendProducts (products , chat_id) // product , is 3 product from database[{product 1},{product 2} ,{product 3}]
 {
   const state =customer_state.get(chat_id)
-  for (const product of products){
-  await API('sendPhoto' ,
+  for (const product of products) // {product x}
+{
+  const result_sendProduct = await API('sendPhoto' ,
     {
       chat_id : chat_id,
       photo : product.photo || DEFAULT_PIC,
@@ -142,16 +162,19 @@ async function sendProducts (products , chat_id)
       }
     }
   )
+  console.log(result_sendProduct)
+  state.messageIds.push(result_sendProduct.result.message_id)
 }
-await API('sendMessage', 
+const result_sendButton = await API('sendMessage', 
   {
     chat_id : chat_id,
     text :`صفحه ${state.page}`,
     reply_markup: {
       inline_keyboard : [
-        [{text : 'قبلی' , callback_data : 'pere_page'},{text : 'بعدی' , callback_data : 'page_next'}]
+        [{text : 'قبلی' , callback_data : 'previous_page'},{text : 'بعدی' , callback_data : 'next_page'}]
       ]
     }
   }
 )
+state.messageIds.push(result_sendButton.result.message_id)
 }
