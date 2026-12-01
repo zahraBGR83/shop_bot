@@ -1,13 +1,19 @@
 import {db} from '../Database/db.js';
 
 
-
+export async function GetCount (categories){
+  const Query = {'categories' : categories};
+  const productColl_count = db.collection('products');
+  const count = await productColl_count.countDocuments(Query)
+  console.log(count)
+  return count
+}
 
 export async function GetProducts (categories ='phone' , page = 1){
   const productColl = db.collection('products'); // ==> collection object
   try{
     //options 
-    
+      
       const sort = {'name' : 1};
       const projection ={'_id':0 , 'createTime':0};
       const limit = 3;
@@ -49,3 +55,4 @@ export async function InsertProduct (product)
   return inserted_data
 
 }
+

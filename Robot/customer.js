@@ -1,7 +1,7 @@
 
 
 import {API} from './API.js'
-import { GetProducts } from '../models/product.js';
+import { GetProducts , GetCount } from '../models/product.js';
 const customer_state = new Map();
 const DEFAULT_PIC = '1398689475:-8093727463507222784:1:b7c446456bf8441ad42d2e27162583dd54fa1a774aab59759f7b5e497e4ebbe54854137fdaa18cc73c7b7805ace94705'
 export async function customerPannel(update){
@@ -13,7 +13,8 @@ export async function customerPannel(update){
       customer_state.set(chat_id,{
       categories :'',
       page : 1,
-      messageIds : []
+      messageIds : [],
+      total_page : 1
     })
     }
     
@@ -122,6 +123,7 @@ async function custormer_callback (callback , chat_id){
       }
     case 'next_page':
       {
+        if(state.page < state.total_page){
         for (const message of state.messageIds)
           {
            await API ('deleteMessage' , {
@@ -136,9 +138,23 @@ async function custormer_callback (callback , chat_id){
           break;
         
       }
+    }
     case 'previous_page' :
       {
-        
+        if(state.page > 1)
+        {
+          for (const message of state.messageIds)
+          {
+           await API ('deleteMessage' , {
+          chat_id : chat_id,
+          message_id : Number(message)
+          }) 
+          }
+          state.page = state.page - 1;
+          state.messageIds = []
+          const previous_page_product =await GetProducts(state.categories , state.page)
+          await sendProducts(previous_page_product,chat_id)
+        }
       }
   }
 }
@@ -146,7 +162,10 @@ async function custormer_callback (callback , chat_id){
 
 async function sendProducts (products , chat_id) // product , is 3 product from database[{product 1},{product 2} ,{product 3}]
 {
+  
   const state =customer_state.get(chat_id)
+  const total_product = await GetCount(state.categories);
+  state.total_page = Math.ceil(total_product/3)
   for (const product of products) // {product x}
 {
   const result_sendProduct = await API('sendPhoto' ,
@@ -168,7 +187,7 @@ async function sendProducts (products , chat_id) // product , is 3 product from 
 const result_sendButton = await API('sendMessage', 
   {
     chat_id : chat_id,
-    text :`صفحه ${state.page}`,
+    text :`صفحه ${state.page} از ${state.total_page}`,
     reply_markup: {
       inline_keyboard : [
         [{text : 'قبلی' , callback_data : 'previous_page'},{text : 'بعدی' , callback_data : 'next_page'}]
