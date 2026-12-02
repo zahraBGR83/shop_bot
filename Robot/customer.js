@@ -2,8 +2,13 @@
 
 import {API} from './API.js'
 import { GetProducts , GetCount } from '../models/product.js';
+import { searchProduct , searchByCategories,searchByName } from './searchProduct.js';
 const customer_state = new Map();
 const DEFAULT_PIC = '1398689475:-8093727463507222784:1:b7c446456bf8441ad42d2e27162583dd54fa1a774aab59759f7b5e497e4ebbe54854137fdaa18cc73c7b7805ace94705'
+
+const customer_searchState = new Map ();
+
+
 export async function customerPannel(update){
 
     const msg = update.message;
@@ -16,6 +21,16 @@ export async function customerPannel(update){
       messageIds : [],
       total_page : 1
     })
+    }
+    if(!customer_searchState.has(chat_id))
+    {
+      customer_searchState.set(chat_id , 
+        {
+          state : '',
+          categories :'',
+          name :''
+        }
+      )
     }
     
     if(msg)
@@ -49,6 +64,13 @@ export async function customerPannel(update){
               break;
             }
         }
+        if(customer_searchState.has(chat_id)){
+          if (stateSearch.state === 'awaiting_name'){
+            stateSearch.name = msg.text
+            await searchProduct_database(stateSearch.name, stateSearch.categories)
+          }
+          stateSearch.delete(chat_id)
+        }
       }
     }
     if(callback)
@@ -63,6 +85,7 @@ export async function customerPannel(update){
 async function custormer_callback (callback , chat_id){
   await API('answerCallbackQuery',{callback_query_id : callback.id}); // answer to callback for inline keyboard
   const state =customer_state.get(chat_id)
+  const stateSearch = customer_searchState.get(chat_id)
   switch (callback.data)
   {
     case 'products':
@@ -81,10 +104,56 @@ async function custormer_callback (callback , chat_id){
       {
         break;
       }
+      // ________________search Buttons________________________
     case 'search':
       {
+        
+        await searchProduct(chat_id);
         break;
       }
+    case 'allProduct_search':
+      {
+        stateSearch.state = 'awaiting_name';
+        await searchByName (chat_id);
+        break;
+      }
+      case 'categories_search' :
+      {
+        stateSearch.stateSearch = 'awaiting_categorie'
+        await searchByCategories(chat_id)
+        break;
+      }
+      case 'phoneSearch':
+      {
+  
+        stateSearch.stateSearch = 'awaiting_name';
+        stateSearch.categories = 'phone'
+        await searchByName (chat_id);
+        break;
+
+      }
+      case 'laptopSearch':
+      {
+        stateSearch.stateSearch = 'awaiting_name';
+        stateSearch.categories = 'laptop'
+        await searchByName (chat_id);
+        break;
+      }
+      case 'headphoneSearch':
+      {
+        stateSearch.stateSearch = 'awaiting_name';
+        stateSearch.categories = 'headphone'
+        await searchByName (chat_id);
+        break;
+      }
+      case 'extraSearch':
+      {
+        stateSearch.stateSearch = 'awaiting_name';
+        stateSearch.categories = 'extra'
+         await searchByName (chat_id);
+        break;
+      }
+      //______________________________admin call ________________________________-
     case 'admin_call':
       {
         break;
