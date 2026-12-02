@@ -32,6 +32,7 @@ export async function customerPannel(update){
         }
       )
     }
+    const stateSearch = customer_searchState.get(chat_id)
     
     if(msg)
     {
@@ -69,7 +70,7 @@ export async function customerPannel(update){
             stateSearch.name = msg.text
             await searchProduct_database(stateSearch.name, stateSearch.categories)
           }
-          stateSearch.delete(chat_id)
+          customer_searchState.delete(chat_id)
         }
       }
     }
@@ -119,14 +120,14 @@ async function custormer_callback (callback , chat_id){
       }
       case 'categories_search' :
       {
-        stateSearch.stateSearch = 'awaiting_categorie'
+        stateSearch.state = 'awaiting_categorie'
         await searchByCategories(chat_id)
         break;
       }
       case 'phoneSearch':
       {
   
-        stateSearch.stateSearch = 'awaiting_name';
+        stateSearch.state = 'awaiting_name';
         stateSearch.categories = 'phone'
         await searchByName (chat_id);
         break;
@@ -134,21 +135,21 @@ async function custormer_callback (callback , chat_id){
       }
       case 'laptopSearch':
       {
-        stateSearch.stateSearch = 'awaiting_name';
+        stateSearch.state = 'awaiting_name';
         stateSearch.categories = 'laptop'
         await searchByName (chat_id);
         break;
       }
       case 'headphoneSearch':
       {
-        stateSearch.stateSearch = 'awaiting_name';
+        stateSearch.state = 'awaiting_name';
         stateSearch.categories = 'headphone'
         await searchByName (chat_id);
         break;
       }
       case 'extraSearch':
       {
-        stateSearch.stateSearch = 'awaiting_name';
+        stateSearch.state = 'awaiting_name';
         stateSearch.categories = 'extra'
          await searchByName (chat_id);
         break;
