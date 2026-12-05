@@ -1,8 +1,9 @@
 
 
 import {API} from './API.js'
-import { GetProducts , GetCount } from '../models/product.js';
+import { GetProducts , GetCount, searchProduct_database ,GetCount_search} from '../models/product.js';
 import { searchProduct , searchByCategories,searchByName } from './searchProduct.js';
+
 const customer_state = new Map();
 const DEFAULT_PIC = '1398689475:-8093727463507222784:1:b7c446456bf8441ad42d2e27162583dd54fa1a774aab59759f7b5e497e4ebbe54854137fdaa18cc73c7b7805ace94705'
 
@@ -28,7 +29,10 @@ export async function customerPannel(update){
         {
           state : '',
           categories :'',
-          name :''
+          name :'',
+          page : 1,
+          messageIds : [],
+          total_page : 1
         }
       )
     }
@@ -52,8 +56,11 @@ export async function customerPannel(update){
                 ]
               }
             })
-            console.log(res_start)
-            break;
+            if(customer_searchState.has(chat_id))
+            {
+              customer_searchState.delete(chat_id)
+            }
+            return;
           }
           case 'سلام':
             {
@@ -61,16 +68,25 @@ export async function customerPannel(update){
                 chat_id : chat_id,
                 text : `سلام *${msg.from.first_name}* `,
               })
-              console.log(res_hi)
-              break;
+              return
             }
         }
         if(customer_searchState.has(chat_id)){
           if (stateSearch.state === 'awaiting_name'){
+            try{
+            stateSearch.page = 1;
+            stateSearch.messageIds = []
             stateSearch.name = msg.text
-            await searchProduct_database(stateSearch.name, stateSearch.categories)
+            const result_search = await searchProduct_database(stateSearch.name, stateSearch.categories) // result of search that return from database ;
+            await sendResultSearch(result_search , chat_id)
+            }
+            finally {
+             customer_searchState.delete(chat_id) 
+            }
+            
           }
-          customer_searchState.delete(chat_id)
+        
+          
         }
       }
     }
@@ -87,6 +103,15 @@ async function custormer_callback (callback , chat_id){
   await API('answerCallbackQuery',{callback_query_id : callback.id}); // answer to callback for inline keyboard
   const state =customer_state.get(chat_id)
   const stateSearch = customer_searchState.get(chat_id)
+  if(!stateSearch)
+  {
+    customer_state.set(chat_id,{
+      categories :'',
+      page : 1,
+      messageIds : [],
+      total_page : 1
+    })
+  }
   switch (callback.data)
   {
     case 'products':
@@ -115,6 +140,9 @@ async function custormer_callback (callback , chat_id){
     case 'allProduct_search':
       {
         stateSearch.state = 'awaiting_name';
+        stateSearch.categories = ''
+        stateSearch.page = 1
+        stateSearch.messageIds=[]
         await searchByName (chat_id);
         break;
       }
@@ -225,9 +253,43 @@ async function custormer_callback (callback , chat_id){
           const previous_page_product =await GetProducts(state.categories , state.page)
           await sendProducts(previous_page_product,chat_id)
         }
+        break;
       }
+      case 'next_page_search':
+        {
+           if(stateSearch.page < stateSearch.total_page){
+        for (const message of stateSearch.messageIds)
+          {
+           await API ('deleteMessage' , {
+          chat_id : chat_id,
+          message_id : Number(message)
+          }) 
+          }
+          stateSearch.page = stateSearch.page + 1;
+          stateSearch.messageIds = []
+          const next_page_product =await searchProduct_database(stateSearch.name , stateSearch.categories ,stateSearch.page)
+          await sendResultSearch(next_page_product,chat_id)
+          break;
+        }
   }
-}
+      case 'previous_page_search' :
+        {
+           if(stateSearch.page > 1)
+        {
+          for (const message of stateSearch.messageIds)
+          {
+           await API ('deleteMessage' , {
+          chat_id : chat_id,
+          message_id : Number(message)
+          }) 
+          }
+          stateSearch.page = stateSearch.page - 1;
+          stateSearch.messageIds = []
+          const previous_page_product =await searchProduct_database(stateSearch.name , stateSearch.categories , stateSearch.page)
+          await sendResultSearch(previous_page_product,chat_id)
+        }
+        }
+}}
 
 
 async function sendProducts (products , chat_id) // product , is 3 product from database[{product 1},{product 2} ,{product 3}]
@@ -235,7 +297,7 @@ async function sendProducts (products , chat_id) // product , is 3 product from 
   
   const state =customer_state.get(chat_id)
   const total_product = await GetCount(state.categories);
-  state.total_page = Math.ceil(total_product/3)
+  state.total_page = Math.ceil(total_product/3) || 1
   for (const product of products) // {product x}
 {
   const result_sendProduct = await API('sendPhoto' ,
@@ -267,3 +329,41 @@ const result_sendButton = await API('sendMessage',
 )
 state.messageIds.push(result_sendButton.result.message_id)
 }
+
+async function sendResultSearch (resultSearch , chat_id)
+{
+  const stateSearch =customer_searchState.get(chat_id)
+  const total_product = await GetCount_search(stateSearch.name,stateSearch.categories);
+  stateSearch.total_page = Math.ceil(total_product/3) || 1
+  
+  for (const product of resultSearch) // {product x}
+{
+  const result = await API('sendPhoto' ,
+    {
+      chat_id : chat_id,
+      photo : product.photo || DEFAULT_PIC,
+      caption : `نام محصول : ${product.name}\n
+      قیمت محصول : ${product.price}`,
+      reply_markup : {
+        inline_keyboard :[
+          [{text : 'ثبت سفارش' , callback_data : 'submit_order'}]
+        ]
+      }
+    }
+  )
+  console.log(result)
+  stateSearch.messageIds.push(result.result.message_id)
+}
+const result_sendButton = await API('sendMessage', 
+  {
+    chat_id : chat_id,
+    text :`صفحه ${stateSearch.page} از ${stateSearch.total_page}`,
+    reply_markup: {
+      inline_keyboard : [
+        [{text : 'قبلی' , callback_data : 'previous_page_search'},{text : 'بعدی' , callback_data : 'next_page_search'}]
+      ]
+    }
+  }
+)
+stateSearch.messageIds.push(result_sendButton.result.message_id)
+ }
